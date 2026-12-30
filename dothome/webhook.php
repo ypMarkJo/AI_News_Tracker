@@ -34,13 +34,8 @@ $params = withSubscribers($config, function (array &$members) use ($command, $pa
     } elseif (!$admin) {
         $reply = '관리자만 사용할 수 있는 명령어예요.';
     } elseif ($command === '/list') {
-        $ids = subscriberIds($members);
-        $page = min(count($ids) + 1, max(1, (int)($parts[1] ?? 1)));
-        $chunk = array_slice($ids, ($page - 1) * 50, 50);
-        $reply = "구독자 Chat ID ({$page}쪽)\n" . ($chunk ? implode("\n", $chunk) : '없음');
-        if (count($ids) > $page * 50) {
-            $reply .= "\n다음: /list " . ($page + 1);
-        }
+        // 구독 파일 잠금을 해제한 뒤 Telegram에 프로필을 요청한다.
+        return ['members' => $members];
     } elseif ($command === '/remove') {
         $target = $parts[1] ?? '';
         if (!preg_match('/^[1-9][0-9]{0,15}$/D', $target)) {
@@ -63,6 +58,49 @@ $params = withSubscribers($config, function (array &$members) use ($command, $pa
     $params['text'] = $reply;
     return $params;
 });
+if (isset($params['members'])) {
+    $params = [
+        'chat_id' => $id,
+        'text' => subscriberList($config['bot_token'], $params['members'], (int)($parts[1] ?? 1)),
+        'protect_content' => true,
+    ];
+}
 if ($params) {
     telegram($config['bot_token'], 'sendMessage', $params);
+}
+
+function subscriberList(string $token, array $members, int $page): string
+{
+    $size = 5;
+    $count = count($members);
+    $seoul = new DateTimeZone('Asia/Seoul');
+    $pages = max(1, (int)ceil($count / $size));
+    $page = max(1, min($page, $pages));
+    $offset = ($page - 1) * $size;
+    $lines = ["👥 구독자 {$count}명 ({$page}/{$pages}쪽)"];
+    $deadline = microtime(true) + 5;
+    foreach (array_slice(subscriberIds($members), $offset, $size) as $i => $chatId) {
+        $profile = [];
+        if (microtime(true) < $deadline) {
+            try {
+                $profile = telegram($token, 'getChat', ['chat_id' => $chatId]);
+            } catch (RuntimeException $e) {
+                // 한 명의 프로필을 조회하지 못해도 나머지 목록은 표시한다.
+            }
+        }
+        $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
+        $name = preg_replace('/[\s\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $name);
+        $username = !empty($profile['username']) ? '@' . $profile['username'] : '';
+        $label = $name !== '' && $username !== '' ? "{$name} ({$username})" : $name . $username;
+        $number = $offset + $i + 1;
+        $joined = $members[$chatId];
+        $date = $joined > 0
+            ? (new DateTimeImmutable("@{$joined}"))->setTimezone($seoul)->format('Y-m-d')
+            : '기록 없음';
+        $lines[] = "{$number}. " . ($label !== '' ? "{$label}\n   " : '') . "ID: {$chatId}\n   가입일: {$date}";
+    }
+    if ($page < $pages) {
+        $lines[] = '다음: /list ' . ($page + 1);
+    }
+    return implode("\n\n", $lines);
 }
