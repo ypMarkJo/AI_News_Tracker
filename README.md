@@ -31,6 +31,21 @@
 - 즉시 등록이 필요하면 Actions 탭에서 *Process Subscriptions* 수동 실행
 - 관리자 개인 채팅에서 `/admin` 또는 `/stats`를 보내면 구독자 수와 관리자 포함 발송 대상 수를 확인할 수 있습니다. `TELEGRAM_CHAT_ID`에 관리자 본인의 개인 Chat ID를 등록해야 합니다. 답장은 실시간이 아니라 다음 구독 처리 시점(매시 7분 예약 또는 수동 실행)에 옵니다.
 
+## 닷홈 실시간 모드 (선택, MySQL 불필요)
+
+기본값은 위의 시간별 처리입니다. 실시간 모드에서는 닷홈이 구독 명단을 관리하고, Actions는 아침 발송 시 HTTPS로 명단을 읽습니다. PHP 8, cURL, Sodium, 정상적인 HTTPS 인증서, 웹 루트 밖에 PHP가 쓸 수 있는 폴더가 필요합니다.
+
+1. `dothome/config.example.php`를 `dothome/config.php`로 복사합니다. `bot_token`과 `admin_id`에 각각 기존 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` 값을 **따옴표 안에** 입력합니다. `api_key`에는 아래 명령으로 새로 만든 값을 넣고 안전하게 백업합니다. 기존 `SUBSCRIBER_KEY`와는 다른 키이며 바꾸면 닷홈 명단을 읽을 수 없습니다.
+   ```bash
+   python3 -c 'import secrets; print(secrets.token_hex(32), end="")' | pbcopy
+   ```
+2. 닷홈 웹 루트의 `ai_news/`에 `config.php`, `common.php`, `api.php`, `webhook.php`만 업로드합니다. 기본 저장 폴더는 웹 루트의 상위 폴더 아래 `ai_news_private/`입니다. 자동 생성이 불가능하면 `storage_dir`을 PHP가 쓸 수 있는 다른 비공개 절대 경로로 지정합니다. 공개 폴더나 다른 사이트의 웹 루트는 사용하지 마세요.
+3. GitHub **Settings → Secrets and variables → Actions**에서 **Secrets**에 `DOTHOME_API_KEY`(위 `api_key`와 동일), **Variables**에 `DOTHOME_URL`(예: `https://example.dothome.co.kr/ai_news`)을 등록합니다. 봇 토큰, 관리자 ID, 기존 암호화 키는 유지합니다.
+4. **Actions → Process Subscriptions → Run workflow**에서 `닷홈으로 기존 명단 이전 및 웹훅 등록`을 선택하고 `main`에서 한 번 실행합니다. 기존 명단을 복호화해 닷홈으로 이전하고, 저장된 명단과 원본이 일치할 때만 웹훅을 등록합니다. 기존 닷홈 파일은 덮어쓰지 않습니다.
+5. 봇 개인 채팅에서 `/admin`을 보냅니다. `/start`, `/stop`, 관리자용 `/stats`, `/list`, `/remove ChatID 확인`을 실시간으로 처리합니다. 웹훅 등록 후에는 매시간 작업도 `getUpdates` 대신 닷홈 명단만 조회합니다.
+
+닷홈 명단은 Chat ID와 가입 시각(이전 구독자는 0)을 암호화해 저장합니다. GitHub의 `data/subscribers.enc`는 전환 전 스냅샷이므로, **전환 후 수동으로 웹훅을 해제하거나 설정을 삭제하지 마세요.** 복귀하려면 최신 닷홈 명단을 먼저 내보내야 합니다.
+
 ## 로컬 테스트
 ```bash
 pip install -r requirements.txt

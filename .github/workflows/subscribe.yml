@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '7 * * * *'
   workflow_dispatch:
+    inputs:
+      activate_dothome:
+        description: '닷홈으로 기존 명단 이전 및 웹훅 등록'
+        type: boolean
+        default: false
 
 concurrency:
   group: state-writer
@@ -25,6 +30,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SUBSCRIBER_KEY: ${{ secrets.SUBSCRIBER_KEY }}
+          DOTHOME_URL: ${{ vars.DOTHOME_URL }}
+          DOTHOME_API_KEY: ${{ secrets.DOTHOME_API_KEY }}
+          ACTIVATE_DOTHOME: ${{ inputs.activate_dothome }}
         run: python subscribers.py
       - name: Commit state
         run: |

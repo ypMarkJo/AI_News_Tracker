@@ -208,7 +208,7 @@ def build_message(d: dict, today: str) -> str:
     return "\n".join(L).strip()
 
 
-def send(token: str, chat_id: str, text: str, photo: Path = None) -> bool:
+def send(token: str, chat_id: str, text: str, photo: Path = None, *, use_remote=False) -> bool:
     base = f"https://api.telegram.org/bot{token}"
     try:
         r = requests.post(f"{base}/sendMessage", json={
@@ -216,7 +216,7 @@ def send(token: str, chat_id: str, text: str, photo: Path = None) -> bool:
             "disable_web_page_preview": True}, timeout=30)
         if r.status_code == 403:  # 봇 차단/탈퇴 → 구독자에서 제거
             if str(chat_id) != os.environ.get("TELEGRAM_CHAT_ID", ""):
-                subscribers.remove(chat_id)
+                subscribers.remove(chat_id, use_remote=use_remote)
             print("[send] 봇 차단됨")
             return False
         r.raise_for_status()
@@ -277,7 +277,7 @@ def main() -> int:
 
     state = subscribers.sync(token) if token else {"subscribers": {}}
     targets = subscribers.recipients(state)
-    ok = sum(send(token, cid, text, photo) for cid in targets)
+    ok = sum(send(token, cid, text, photo, use_remote=state.get("remote", False)) for cid in targets)
     print(f"[send] {ok}/{len(targets)}명 전송 완료")
 
     if not args.from_json:

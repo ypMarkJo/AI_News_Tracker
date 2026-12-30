@@ -6,3 +6,4 @@ venv/
 out/
 data/subscribers.json
 /SUBSCRIBER_KEY.md
+/dothome/config.php

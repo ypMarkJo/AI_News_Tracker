@@ -32,6 +32,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           SUBSCRIBER_KEY: ${{ secrets.SUBSCRIBER_KEY }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DOTHOME_URL: ${{ vars.DOTHOME_URL }}
+          DOTHOME_API_KEY: ${{ secrets.DOTHOME_API_KEY }}
         run: python main.py
       - name: Commit state
         if: always()
