@@ -1,0 +1,33 @@
+name: Process Subscriptions
+
+on:
+  schedule:
+    - cron: '7 * * * *'   # 매시간: /start, /stop 처리
+  workflow_dispatch:
+
+concurrency:
+  group: state-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          SUBSCRIBER_KEY: ${{ secrets.SUBSCRIBER_KEY }}
+        run: python subscribers.py
+      - name: Commit state
+        run: |
+          git config user.name "ai-news-bot"
+          git config user.email "ai-news-bot@users.noreply.github.com"
+          if test -f data/subscribers.enc; then git add data/subscribers.enc; fi
+          git diff --cached --quiet || (git commit -m "chore: update subscribers [skip ci]" && git pull --rebase && git push)
