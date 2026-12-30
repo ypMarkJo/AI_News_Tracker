@@ -1,4 +1,4 @@
-"""개인 채팅의 /start, /stop 처리 및 구독 상태 암호화."""
+"""개인 채팅 명령 처리 및 구독 상태 암호화."""
 import json
 import os
 from pathlib import Path
@@ -49,7 +49,7 @@ def tg(token: str, method: str, **params) -> dict:
 
 
 def sync(token: str) -> dict:
-    """대기 중인 /start, /stop 메시지를 처리하고 상태를 저장한다."""
+    """대기 중인 명령을 처리하고 상태를 저장한다."""
     state = load()
     res = tg(token, "getUpdates", offset=state["offset"], timeout=0, allowed_updates=["message"])
     if not res.get("ok"):
@@ -72,6 +72,21 @@ def sync(token: str) -> dict:
         elif cmd in ("/stop", "/unsubscribe"):
             if state["subscribers"].pop(cid, None) is not None:
                 tg(token, "sendMessage", chat_id=cid, text=GOODBYE)
+        elif cmd in ("/admin", "/stats"):
+            admin = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+            if not admin:
+                reply = "관리자가 설정되지 않았어요. 운영자는 GitHub Secrets의 TELEGRAM_CHAT_ID를 확인하세요."
+            elif cid != admin or str(msg.get("from", {}).get("id")) != admin:
+                reply = "관리자만 사용할 수 있는 명령어예요."
+            else:
+                reply = (
+                    "⚙️ AI 뉴스 알리미 관리자\n"
+                    f"구독자: {len(state['subscribers'])}명\n"
+                    f"발송 대상(관리자 포함): {len(recipients(state))}명\n\n"
+                    "/stats 구독 현황 확인"
+                )
+            if not tg(token, "sendMessage", chat_id=cid, text=reply).get("ok"):
+                print("[subscribers] 관리자 명령 응답 전송 실패")
     save(state)
     return state
 
