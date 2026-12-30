@@ -24,7 +24,7 @@ HOURS = 36
 UA = {"User-Agent": "Mozilla/5.0 (AI-News-Tracker)"}
 
 DEFAULT_MODELS = [
-    "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-flash-latest",
+    "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
 ]
 
 FEEDS = [
@@ -154,8 +154,12 @@ def call_gemini(prompt: str) -> dict:
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"}}
     last = None
-    for model in models:
-        for attempt in range(2):
+    for delay in (0, 5, 15):
+        if delay:
+            print(f"[gemini] 일시 오류 모델 {len(models)}개, {delay}초 후 재시도")
+            time.sleep(delay)
+        retry = []
+        for model in models:
             try:
                 r = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -166,14 +170,18 @@ def call_gemini(prompt: str) -> dict:
                     data = json.loads(text)
                     print(f"[gemini] {model} 성공")
                     return data
-                last = f"{model}: HTTP {r.status_code} {r.text[:150]}"
-                if r.status_code in (429, 500, 503) and attempt == 0:
-                    time.sleep(5)
-                    continue
+                last = f"{model}: HTTP {r.status_code}"
+                if r.status_code in (429, 500, 502, 503, 504):
+                    retry.append(model)
+            except (requests.Timeout, requests.ConnectionError) as e:
+                last = f"{model}: {type(e).__name__}"
+                retry.append(model)
             except Exception as e:
                 last = f"{model}: {e}"
+            print(f"[gemini] 실패 ({last})")
+        if not retry:
             break
-        print(f"[gemini] 실패 → 다음 모델 ({last})")
+        models = retry
     raise RuntimeError(f"모든 Gemini 모델 실패: {last}")
 
 
