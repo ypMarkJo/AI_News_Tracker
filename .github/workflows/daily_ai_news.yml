@@ -2,7 +2,7 @@ name: Daily AI News
 
 on:
   schedule:
-    - cron: '0 23 * * *'   # 08:00 KST
+    - cron: '0 18 * * *'   # 03:00 KST 시작, 08:00 KST까지 대기 후 발송
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +24,12 @@ jobs:
       - name: Install Korean fonts
         run: sudo apt-get update && sudo apt-get install -y fonts-nanum
       - run: pip install -r requirements.txt
+      - name: Wait until 08:00 KST
+        if: github.event_name == 'schedule'
+        run: |
+          target=$(TZ=Asia/Seoul date -d 'today 08:00' +%s)
+          now=$(date +%s)
+          if [ "$now" -lt "$target" ]; then sleep $((target - now)); fi
       - name: Run
         env:
           PYTHONUNBUFFERED: "1"
